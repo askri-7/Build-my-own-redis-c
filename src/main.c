@@ -7,8 +7,9 @@
 #include <errno.h>
 #include <unistd.h>
 
+const int MAX_SIZE = 1024;
 int main() {
-	// Disable output buffering
+	// Dis ;le output buffering
 	setbuf(stdout, NULL);
 	setbuf(stderr, NULL);
 	
@@ -50,14 +51,11 @@ int main() {
 	 	return 1;
 	 }
 	
-	 printf("Waiting for a client to connect...\n");
-	 client_addr_len = sizeof(client_addr);
-	
-
-	//event loop
-	while(1){
-
+	printf("Waiting for a client to connect...\n");
+	 
+	client_addr_len = sizeof(client_addr);
 	int client_fd = accept(server_fd , (struct sockaddr *) &client_addr , &client_addr_len);
+	
 	
 	if(client_fd == -1){
 		printf("Accept failed: %s ", strerror(errno));
@@ -66,14 +64,32 @@ int main() {
 	}
 	printf("Client connected\n");
 
-	const char *response = "+PONG\r\n";
-	if(send(client_fd, response , strlen(response), 0) == -1){
-		printf("Send failed : %s \n", strerror(errno));
+	//event loop
+	while(1){
 
-	}
 	
-	close(client_fd);
-}
+
+	char  buff[MAX_SIZE] ;
+
+	int message_len = recv(client_fd, buff, MAX_SIZE, 0);
+	buff[message_len] = '\0';
+
+	const char *response = "+PONG\r\n";
+	const char *request = "PING";
+
+	char * ptr = buff;
+	
+	while((ptr = strstr(ptr, request))!= NULL){
+		
+		ptr += strlen(request);
+		if(send(client_fd, response , strlen(response), 0) == -1){
+		        printf("Send failed : %s \n", strerror(errno));
+		}
+    }
+	
+	}
+close(client_fd);
+	// out of event loop 
 	close(server_fd);
     
 	return 0;
