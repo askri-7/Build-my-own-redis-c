@@ -16,7 +16,7 @@ int main() {
 	printf("Logs from your program will appear here!\n");
 
 	// Uncomment the code below to pass the first stage
-	//
+	
 	 int server_fd, client_addr_len;
 	 struct sockaddr_in client_addr;
 	
@@ -33,7 +33,7 @@ int main() {
 	 	printf("SO_REUSEADDR failed: %s \n", strerror(errno));
 	 	return 1;
 	 }
-	//
+	
 	 struct sockaddr_in serv_addr = { .sin_family = AF_INET ,
 	 								 .sin_port = htons(6379),
 	 								 .sin_addr = { htonl(INADDR_ANY) },
@@ -52,9 +52,13 @@ int main() {
 	
 	 printf("Waiting for a client to connect...\n");
 	 client_addr_len = sizeof(client_addr);
-	//
 	
+
+	//event loop
+	while(1){
+
 	int client_fd = accept(server_fd , (struct sockaddr *) &client_addr , &client_addr_len);
+	
 	if(client_fd == -1){
 		printf("Accept failed: %s ", strerror(errno));
 		close(server_fd);
@@ -69,7 +73,8 @@ int main() {
 	}
 	
 	close(client_fd);
+}
 	close(server_fd);
-
+    
 	return 0;
 }
