@@ -24,6 +24,8 @@ That's all!
 
 # Stage 2 & beyond
 
+
+first
 Note: This section is for stages 2 and beyond.
 
 1. Ensure you have `cmake` installed locally
