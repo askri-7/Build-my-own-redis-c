@@ -6,10 +6,57 @@
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
+#include <pthread.h>
 
 const int MAX_SIZE = 1024;
+const int MAX_THREADS = 500;
+
+typedef struct {
+	int id ;
+	int fd ;
+} client_thread_arg ;
+
+
+void *client_handler(void *arg){
+	client_thread_arg* args = (client_thread_arg*)arg;
+
+	int thread_id = args->id;
+	int fd = args->fd ;
+	
+
+	while(1){
+
+	char  buff[MAX_SIZE-1] ;
+
+	int message_len = recv(fd, buff, MAX_SIZE-1, 0);
+	if(message_len<=0){ break;}
+	buff[message_len] = '\0';
+
+	const char *response = "+PONG\r\n";
+	const char *request = "PING";
+
+	char * ptr = buff;
+	
+	while((ptr = strstr(ptr, request))!= NULL){
+		
+		ptr += strlen(request);
+		if(send(fd, response , strlen(response), 0) == -1){
+		        printf("Send failed : %s \n", strerror(errno));
+		}
+    }
+	
+	}
+   close(fd);
+   free(args);
+   pthread_exit((void*)NULL);
+	
+}
+
+
+
+
 int main() {
-	// Dis ;le output buffering
+	// Disable output buffering
 	setbuf(stdout, NULL);
 	setbuf(stderr, NULL);
 	
@@ -54,41 +101,41 @@ int main() {
 	printf("Waiting for a client to connect...\n");
 	 
 	client_addr_len = sizeof(client_addr);
-	int client_fd = accept(server_fd , (struct sockaddr *) &client_addr , &client_addr_len);
-	
-	
-	if(client_fd == -1){
-		printf("Accept failed: %s ", strerror(errno));
-		close(server_fd);
-		return 1 ;
-	}
-	printf("Client connected\n");
-
-	//event loop
-	while(1){
-
 	
 
-	char  buff[MAX_SIZE] ;
+	// try it with threads 
+	pthread_t threads[MAX_THREADS];
+	int thread_ids[MAX_THREADS];
+    int client_fd ;
+	int i = 0 ;
+	// loop client 
 
-	int message_len = recv(client_fd, buff, MAX_SIZE, 0);
-	buff[message_len] = '\0';
-
-	const char *response = "+PONG\r\n";
-	const char *request = "PING";
-
-	char * ptr = buff;
-	
-	while((ptr = strstr(ptr, request))!= NULL){
+	while((client_fd = accept(server_fd , (struct sockaddr *) &client_addr , &client_addr_len))){
+       
+		if(client_fd == -1){
+		   printf("Accept failed: %s ", strerror(errno));
+		   close(server_fd);
+		   return 1 ;
+	    }
+	    printf("Client connected\n");
 		
-		ptr += strlen(request);
-		if(send(client_fd, response , strlen(response), 0) == -1){
-		        printf("Send failed : %s \n", strerror(errno));
-		}
-    }
+		//creat thread 
+		client_thread_arg * args = malloc(sizeof(client_thread_arg));
+		args->id = thread_ids[i];
+		args->fd = client_fd ;
+
+		pthread_create(&threads[i],NULL, client_handler, args);
+		
+		i++;
+	}	
+	int nb_threads = i ;
 	
+	for(int i=0;i<nb_threads;i++){
+		pthread_join(thread_ids[i], NULL);
 	}
-close(client_fd);
+	
+
+
 	// out of event loop 
 	close(server_fd);
     
