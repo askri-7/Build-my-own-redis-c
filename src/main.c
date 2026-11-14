@@ -126,15 +126,12 @@ int main() {
 		args->fd = client_fd ;
 
 		pthread_create(&threads[i],NULL, client_handler, args);
-		pthread_detach(&threads[i]); 
+		pthread_detach(threads[i]); 
 		
 		i++;
 	}	
-	int nb_threads = i ;
 	
-	for(int i=0;i<nb_threads;i++){
-		pthread_join(thread_ids[i], NULL);
-	}
+	
 	
 
 
