@@ -26,7 +26,7 @@ void *client_handler(void *arg){
 
 	while(1){
 
-	char  buff[MAX_SIZE-1] ;
+	char  buff[MAX_SIZE] ;
 
 	int message_len = recv(fd, buff, MAX_SIZE-1, 0);
 	if(message_len<=0){ break;}
@@ -114,17 +114,19 @@ int main() {
        
 		if(client_fd == -1){
 		   printf("Accept failed: %s ", strerror(errno));
-		   close(server_fd);
-		   return 1 ;
+		   
+		   continue;;
 	    }
 	    printf("Client connected\n");
 		
 		//creat thread 
 		client_thread_arg * args = malloc(sizeof(client_thread_arg));
+		thread_ids[i]= i ;
 		args->id = thread_ids[i];
 		args->fd = client_fd ;
 
 		pthread_create(&threads[i],NULL, client_handler, args);
+		pthread_detach(&threads[i]); 
 		
 		i++;
 	}	
