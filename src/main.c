@@ -10,12 +10,44 @@
 
 #define MAX_SIZE 256
 #define MAX_EVENT 1024
+#define MAX_ARGS 256
 
+char * argments[MAX_ARGS];
+const char *PONG = "+PONG\r\n";
+const char *PING = "PING";
 
-int client_handler(int epfd, int fd){
+int   command_parser(char * buff){
 	
-	char  buff[MAX_SIZE] ;
+	memset(argments,0,sizeof(argments));
+    char *token = strtok(buff,"\r\n");
+	if(strncmp("*",token,1)==0){
+			int nb_elements= * (int*) token + 1;
+		}
+	if(strncmp("-1",token,1)==0){
+			return 0 ;
+		}	
+	int i = 0;
+	while(token!=NULL){
+		
+		if(strncmp("$",token,1)==0){
+			token= strtok(NULL,"\r\n");
+			continue ;
+			
+		}
+		argments[i]= token;
+		token= strtok(NULL,"\r\n");
+		i++;
 
+	}
+	return i ;
+
+   
+}
+int client_handler(int epfd, int fd){
+
+	memset(argments,0,sizeof(argments));
+
+	char  buff[MAX_SIZE] ;
 	int message_len = recv(fd, buff, MAX_SIZE-1, 0);
 	if(message_len<=0){ 
 		epoll_ctl(epfd,EPOLL_CTL_DEL,fd,NULL);
@@ -24,18 +56,20 @@ int client_handler(int epfd, int fd){
 	}
 	buff[message_len] = '\0';
 
-	const char *response = "+PONG\r\n";
-	const char *request = "PING";
-
-	char * ptr = buff;
-	
-	while((ptr = strstr(ptr, request))!= NULL){
-		
-		ptr += strlen(request);
-		if(send(fd, response , strlen(response), 0) == -1){
+	int nb_args = command_parser(buff);
+	for(int i=0;i<nb_args;i++){
+		if(strncmp(argments[i],"ECHO",4)==0){
+             if(send(fd,argments[i+1],3,0)==-1){
+				printf("Send failed : %s \n", strerror(errno));
+			 }
+		}
+		if(strncmp(argments[i],"PING",4)==0){
+			if(send(fd, PONG , strlen(PONG), 0) == -1){
 		        printf("Send failed : %s \n", strerror(errno));
 		}
-    }
+		}
+	}
+
    
    return 0;
 	
