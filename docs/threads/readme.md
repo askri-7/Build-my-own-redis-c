@@ -285,26 +285,6 @@ Without the lock, two clients doing `SET` at the same moment could corrupt the t
 
 ---
 
-## 5. Known bugs and fixes
-
-These are in the current version and should be fixed.
-
-| # | Bug | Why it is a problem | Fix |
-|---|---|---|---|
-| 1 | `char buff[MAX_SIZE-1]` then `buff[message_len] = '\0'` | If `recv` returns 1023 bytes, writing at index 1023 is **out of bounds** (buffer overflow) | Declare `char buff[MAX_SIZE]` and keep `recv(fd, buff, MAX_SIZE-1, 0)` |
-| 2 | `args->id = thread_ids[i]` | `thread_ids` is **never initialized**: you copy garbage | Use `args->id = i;` (or drop `id`) |
-| 3 | `pthread_join(thread_ids[i], NULL)` | Joins on the wrong array. Must be `threads[i]` (a `pthread_t`) | Use `threads[i]`, or better: detach threads |
-| 4 | `threads[MAX_THREADS]`, `i++` forever | After 500 clients, `threads[i]` writes **past the array** | Do not store threads at all: call `pthread_detach` |
-| 5 | The join loop after `while(accept(...))` | It is **unreachable**: the loop never ends normally | Remove it once threads are detached |
-| 6 | `while((client_fd = accept(...)))` | Any non-zero value (including `-1`) keeps looping; the error check is inside the body | Use `while (1)` and check `-1` explicitly |
-| 7 | `int client_addr_len` | `accept` expects `socklen_t`, and the value must be reset each call | `socklen_t len = sizeof(client_addr);` inside the loop |
-| 8 | `pthread_create` return value ignored | On failure, `args` and `client_fd` leak | Check it, `free` and `close` on error |
-| 9 | `pthread_exit` at end of handler | Works, but `return NULL;` is simpler and equivalent | `return NULL;` |
-| 10 | `strstr` counting `"PING"` | Also matches `ping` inside other data; fine for now, wrong for real RESP | Parse RESP properly in later stages |
-| 11 | `listen` backlog of 5 | Small under load | Use `SOMAXCONN` |
-
----
-
 ## 6. Corrected version
 
 ```c

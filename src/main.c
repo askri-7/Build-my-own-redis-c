@@ -6,30 +6,22 @@
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
-#include <pthread.h>
+#include <sys/epoll.h>
 
-const int MAX_SIZE = 1024;
-const int MAX_THREADS = 500;
-
-typedef struct {
-	int id ;
-	int fd ;
-} client_thread_arg ;
+#define MAX_SIZE 256
+#define MAX_EVENT 1024
 
 
-void *client_handler(void *arg){
-	client_thread_arg* args = (client_thread_arg*)arg;
-
-	int thread_id = args->id;
-	int fd = args->fd ;
+int client_handler(int epfd, int fd){
 	
-
-	while(1){
-
 	char  buff[MAX_SIZE] ;
 
 	int message_len = recv(fd, buff, MAX_SIZE-1, 0);
-	if(message_len<=0){ break;}
+	if(message_len<=0){ 
+		epoll_ctl(epfd,EPOLL_CTL_DEL,fd,NULL);
+		close(fd);
+		return -1;
+	}
 	buff[message_len] = '\0';
 
 	const char *response = "+PONG\r\n";
@@ -44,11 +36,8 @@ void *client_handler(void *arg){
 		        printf("Send failed : %s \n", strerror(errno));
 		}
     }
-	
-	}
-   close(fd);
-   free(args);
-   pthread_exit((void*)NULL);
+   
+   return 0;
 	
 }
 
@@ -98,42 +87,44 @@ int main() {
 	 	return 1;
 	 }
 	
-	printf("Waiting for a client to connect...\n");
-	 
+	printf("Waiting for a client to connect...\n"); 
 	client_addr_len = sizeof(client_addr);
 	
 
-	// try it with threads 
-	pthread_t threads[MAX_THREADS];
-	int thread_ids[MAX_THREADS];
-    int client_fd ;
-	int i = 0 ;
-	// loop client 
+	// event loop
+	// create a epoll kernel datastruct 
+	int epfd = epoll_create1(0);
+	// make event 
+	struct epoll_event ev = { .events = EPOLLIN, .data.fd = server_fd};
+	epoll_ctl(epfd,EPOLL_CTL_ADD,server_fd, &ev);  // register server_fd in in the interest list 
+    struct epoll_event events[MAX_EVENT];
+	
 
-	while((client_fd = accept(server_fd , (struct sockaddr *) &client_addr , &client_addr_len))){
-       
-		if(client_fd == -1){
-		   printf("Accept failed: %s ", strerror(errno));
-		   
-		   continue;;
-	    }
-	    printf("Client connected\n");
-		
-		//creat thread 
-		client_thread_arg * args = malloc(sizeof(client_thread_arg));
-		thread_ids[i]= i ;
-		args->id = thread_ids[i];
-		args->fd = client_fd ;
+	while(1){
+	
+		int ready = epoll_wait(epfd,events ,MAX_EVENT, -1);
 
-		pthread_create(&threads[i],NULL, client_handler, args);
-		pthread_detach(threads[i]); 
-		
-		i++;
+		for(int i =0; i<ready;i++){
+           
+			int fd = events[i].data.fd ;
+
+			if(fd == server_fd){
+				int client_fd =  accept(server_fd,(struct sockaddr *) &client_addr, &client_addr_len);
+				if(client_fd == -1){
+		        printf("Accept failed: %s ", strerror(errno));
+		        continue;
+	            }
+				struct epoll_event ev = { .events = EPOLLIN, .data.fd = client_fd};
+				epoll_ctl(epfd, EPOLL_CTL_ADD,client_fd,&ev);
+				printf("Client with fd= %d is accepted and added to interest list \n", client_fd);
+		    }
+			else{
+				printf("we are replying to fd= %d", fd);
+				client_handler(epfd, fd);
+			}
+		}
 	}	
 	
-	
-	
-
 
 	// out of event loop 
 	close(server_fd);
