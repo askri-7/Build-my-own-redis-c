@@ -20,12 +20,7 @@ int   command_parser(char * buff){
 	
 	memset(argments,0,sizeof(argments));
     char *token = strtok(buff,"\r\n");
-	if(strncmp("*",token,1)==0){
-			int nb_elements= * (int*) token + 1;
-		}
-	if(strncmp("-1",token,1)==0){
-			return 0 ;
-		}	
+
 	int i = 0;
 	while(token!=NULL){
 		
@@ -58,10 +53,12 @@ int client_handler(int epfd, int fd){
 
 	int nb_args = command_parser(buff);
 	for(int i=0;i<nb_args;i++){
+		
 		if(strncmp(argments[i],"ECHO",4)==0){
-			char *resp ;
+			char resp[MAX_SIZE] ;
 			 snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(argments[i+1]),argments[i+1]);
-             if(send(fd,resp,strlen(argments[i+1]),0)==-1){
+			 printf("hey look %s",resp);
+             if(send(fd,resp,strlen(resp),0)==-1){
 				printf("Send failed : %s \n", strerror(errno));
 			 }
 		}
@@ -141,7 +138,6 @@ int main() {
 		int ready = epoll_wait(epfd,events ,MAX_EVENT, -1);
 
 		for(int i =0; i<ready;i++){
-           
 			int fd = events[i].data.fd ;
 
 			if(fd == server_fd){
