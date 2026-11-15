@@ -12,9 +12,17 @@
 #define MAX_EVENT 1024
 #define MAX_ARGS 256
 
+typedef struct dictEntry {
+     char * key ;
+	 char * value ;
+}dictEntry;
+
 char * argments[MAX_ARGS];
+struct dictEntry keys[MAX_SIZE];
+int keycounter = 0 ;
 const char *PONG = "+PONG\r\n";
 const char *PING = "PING";
+const char * OK = "+OK\r\n";
 
 int   command_parser(char * buff){
 	
@@ -52,20 +60,43 @@ int client_handler(int epfd, int fd){
 	buff[message_len] = '\0';
 
 	int nb_args = command_parser(buff);
+	
+				 
 	for(int i=0;i<nb_args;i++){
 		
 		if(strncmp(argments[i],"ECHO",4)==0){
-			char resp[MAX_SIZE] ;
+			 char resp[MAX_SIZE] ;
 			 snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(argments[i+1]),argments[i+1]);
-			 printf("hey look %s",resp);
+			 
              if(send(fd,resp,strlen(resp),0)==-1){
 				printf("Send failed : %s \n", strerror(errno));
 			 }
 		}
-		if(strncmp(argments[i],"PING",4)==0){
+
+		if(strncmp(argments[i],"SET",3)==0){
+			keys[keycounter].key = strdup(argments[i+1]);
+			keys[keycounter++].value = strdup(argments[i+2]);
+			if(send(fd, OK, strlen(OK), 0) == -1){
+		             printf("Send failed : %s \n", strerror(errno));
+			}
+		}
+		if(strncmp(argments[i],"GET",3)==0){
+			for(int j=0;j<keycounter;j++){
+				if(strcmp(keys[j].key,argments[i+1])==0){
+				  char resp[MAX_SIZE] ;
+				   snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(keys[j].value),keys[j].value);
+                   if(send(fd, resp, strlen(resp), 0) == -1){
+		             printf("Send failed : %s \n", strerror(errno));
+				}
+			       
+		}
+	}
+    }
+		
+	if(strncmp(argments[i],"PING",4)==0){
 			if(send(fd, PONG , strlen(PONG), 0) == -1){
 		        printf("Send failed : %s \n", strerror(errno));
-		}
+		    }
 		}
 	}
 
