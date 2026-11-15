@@ -59,7 +59,9 @@ int client_handler(int epfd, int fd){
 	int nb_args = command_parser(buff);
 	for(int i=0;i<nb_args;i++){
 		if(strncmp(argments[i],"ECHO",4)==0){
-             if(send(fd,argments[i+1],strlen(argments[i+1]),0)==-1){
+			char *resp ;
+			 snprintf(resp, sizeof(resp), "$%d\r\n%s%\r\n", strlen(argments[i+1]),argments[i+1]);
+             if(send(fd,resp,strlen(argments[i+1]),0)==-1){
 				printf("Send failed : %s \n", strerror(errno));
 			 }
 		}
