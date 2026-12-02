@@ -24,7 +24,7 @@ const char *PONG = "+PONG\r\n";
 const char *PING = "PING";
 const char * OK = "+OK\r\n";
 
-int   command_parser(char * buff){
+int  command_parser(char * buff){
 	
 	memset(argments,0,sizeof(argments));
     char *token = strtok(buff,"\r\n");
@@ -166,7 +166,7 @@ int main() {
 
 	while(1){
 	
-		int ready = epoll_wait(epfd,events ,MAX_EVENT, -1);
+		int ready = epoll_wait(epfd,events ,MAX_EVENT, -1); // give the number of ready fd (they recieve a msg)
 
 		for(int i =0; i<ready;i++){
 			int fd = events[i].data.fd ;
@@ -182,7 +182,7 @@ int main() {
 				printf("Client with fd= %d is accepted and added to interest list \n", client_fd);
 		    }
 			else{
-				printf("we are replying to fd= %d", fd);
+				printf("we are handling client with  fd= %d", fd);
 				client_handler(epfd, fd);
 			}
 		}
