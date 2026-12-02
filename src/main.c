@@ -7,26 +7,41 @@
 #include <errno.h>
 #include <unistd.h>
 #include <sys/epoll.h>
+#include <time.h>
+#include <sys/time.h>
+
 
 #define MAX_SIZE 256
 #define MAX_EVENT 1024
 #define MAX_ARGS 256
 
-typedef struct dictEntry {
-     char * key ;
-	 char * value ;
-}dictEntry;
 
-char * argments[MAX_ARGS];
-struct dictEntry keys[MAX_SIZE];
-int keycounter = 0 ;
 const char *PONG = "+PONG\r\n";
 const char *PING = "PING";
 const char * OK = "+OK\r\n";
 
+
+typedef struct dictEntry {
+     char * key ;
+	 char * value ;
+	 //void * hash_indx;
+	 //void * hash;
+	 long long expired_at ;
+
+}dictEntry;
+
+char * arguments[MAX_ARGS];
+struct dictEntry table[MAX_SIZE];
+int keycounter = 0 ;
+
+long long get_current_time_ms(){
+	struct timeval tv ;
+	gettimeofday(&tv, NULL);
+    return (long long)tv.tv_sec * 1000 + tv.tv_usec / 1000; // convert to ms 
+}
 int  command_parser(char * buff){
 	
-	memset(argments,0,sizeof(argments));
+	memset(arguments,0,sizeof(arguments));
     char *token = strtok(buff,"\r\n");
 
 	int i = 0;
@@ -37,7 +52,7 @@ int  command_parser(char * buff){
 			continue ;
 			
 		}
-		argments[i]= token;
+		arguments[i]= token;
 		token= strtok(NULL,"\r\n");
 		i++;
 
@@ -48,7 +63,7 @@ int  command_parser(char * buff){
 }
 int client_handler(int epfd, int fd){
 
-	memset(argments,0,sizeof(argments));
+	memset(arguments,0,sizeof(arguments));
 
 	char  buff[MAX_SIZE] ;
 	int message_len = recv(fd, buff, MAX_SIZE-1, 0);
@@ -61,52 +76,68 @@ int client_handler(int epfd, int fd){
 
 	int nb_args = command_parser(buff);
 	
-				 
-	for(int i=0;i<nb_args;i++){
+	int i = 0;			 
+	
 		
-		if(strncmp(argments[i],"ECHO",4)==0){
+		if(strncmp(arguments[i],"ECHO",4)==0){
 			 char resp[MAX_SIZE] ;
-			 snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(argments[i+1]),argments[i+1]);
+			 snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(arguments[i+1]),arguments[i+1]);
 			 
              if(send(fd,resp,strlen(resp),0)==-1){
 				printf("Send failed : %s \n", strerror(errno));
 			 }
 		}
 
-		if(strncmp(argments[i],"SET",3)==0){
-			keys[keycounter].key = strdup(argments[i+1]);
-			keys[keycounter++].value = strdup(argments[i+2]);
-			if(send(fd, OK, strlen(OK), 0) == -1){
+		if(strncmp(arguments[i],"SET",3)==0){
+			table[keycounter].key = strdup(arguments[i+1]);
+			table[keycounter].value = strdup(arguments[i+2]);
+			if(strcmp(arguments[i+3], "EX")==0 ){
+				    long long  ttl = atoll(arguments[i+4]); 
+                    table[keycounter++].expired_at = get_current_time_ms() + ttl *(1000) ;
+			}
+			
+			else if(strcmp(arguments[i+3], "PX")==0){
+				    long long  ttl = atoll(arguments[i+4]); 
+                    table[keycounter++].expired_at = get_current_time_ms() + ttl ;
+			}
+			else{
+				table[keycounter++].expired_at = 0;
+
+			}
+			 
+        
+			 if(send(fd, OK, strlen(OK), 0) == -1){
 		             printf("Send failed : %s \n", strerror(errno));
 			}
 		}
-		if(strncmp(argments[i],"GET",3)==0){
+		else if(strncmp(arguments[i],"GET",3)==0){
 			for(int j=0;j<keycounter;j++){
-				if(strcmp(keys[j].key,argments[i+1])==0){
-				  char resp[MAX_SIZE] ;
-				   snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(keys[j].value),keys[j].value);
+				if(strcmp(table[j].key,arguments[i+1])==0){
+					if( table[j].expired_at < get_current_time_ms()){
+						char resp[MAX_SIZE] ;
+				   snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen( table[j].value),table[j].value);
                    if(send(fd, resp, strlen(resp), 0) == -1){
 		             printf("Send failed : %s \n", strerror(errno));
+
+					}
+				  
 				}
 			       
 		}
 	}
     }
 		
-	if(strncmp(argments[i],"PING",4)==0){
+	if(strncmp(arguments[i],"PING",4)==0){
 			if(send(fd, PONG , strlen(PONG), 0) == -1){
 		        printf("Send failed : %s \n", strerror(errno));
 		    }
 		}
-	}
+	
 
    
    return 0;
 	
 }
-
-
-
 
 int main() {
 	// Disable output buffering
