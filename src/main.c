@@ -133,7 +133,7 @@ int client_handler(int epfd, int fd){
 				if(strcmp(table[j].key,arguments[i+1])==0){
 
 					//printf("foud value ");
-					if( table[j].expired_at > get_current_time_ms()){
+					if( table[j].expired_at > get_current_time_ms() || table[j].expired_at == 0){
 
 						//printf("value is not expired  %lld\n", table[j].expired_at);
 						char resp[MAX_SIZE] ;
