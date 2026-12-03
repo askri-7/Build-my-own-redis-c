@@ -40,6 +40,13 @@ long long get_current_time_ms(){
 	gettimeofday(&tv, NULL);
     return (long long)tv.tv_sec * 1000 + tv.tv_usec / 1000; // convert to ms 
 }
+void delete_entry(){
+
+	// clean heap from allocated strdup 
+	//clean table from expired  keys
+}
+
+
 
 int  command_parser(char * buff){
 	
@@ -49,16 +56,14 @@ int  command_parser(char * buff){
 
 	if(strncmp(token , "-", 1)==0){
          // simple error 
-		 printf("error message : %s\n", token + 1);
+		 //printf("error message : %s\n", token + 1);
+		 arguments[0]= token + 1 ;
 		 return -1 ;
 	}
 	else if (strncmp(token , "+", 1)==0){
 		// simple string 
 		arguments[0]= token + 1 ;
-		nb_args = strlen(token+1);
-		return nb_args ;
-		
-
+		return 1 ;
 	}
 	else if(strncmp(token , "*", 1)==0){
 		// array
@@ -66,8 +71,6 @@ int  command_parser(char * buff){
 		int nb_args = atoi(token + 1);
 
 	}
-	
-
 	int i = 0;
 	while(token!=NULL){
 		
@@ -99,7 +102,14 @@ int client_handler(int epfd, int fd){
 	buff[message_len] = '\0';
 
 	int nb_args = command_parser(buff);
-	//for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
+	if(nb_args < 0) {
+		// error message
+		if(send(fd, arguments[0], strlen(arguments[0]), 0) == -1){
+		             printf("Send failed : %s \n", strerror(errno));
+			}
+		return 0;	
+	}
+	for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
 	
 	int i = 0;			 
 	
@@ -114,9 +124,8 @@ int client_handler(int epfd, int fd){
 		}
 
 		if(strncmp(arguments[i],"SET",3)==0){
+			// need to serach for this key before 
 
-			
-			
 			table[keycounter].key = strdup(arguments[i+1]);
 			table[keycounter].value = strdup(arguments[i+2]);
 			
@@ -127,39 +136,30 @@ int client_handler(int epfd, int fd){
                     table[keycounter++].expired_at = get_current_time_ms() + ttl *(1000) ;
 			}
 			
-			else if(strcmp(arguments[i+3], "PX")==0){
+			   if(strcmp(arguments[i+3], "PX")==0){
 				    long long  ttl = atoll(arguments[i+4]); 
                     table[keycounter++].expired_at = get_current_time_ms() + ttl ;
+			   }
 			}
 			else{
 				table[keycounter++].expired_at = 0;
-
 			}
-
-			}
-			else{
-				keycounter++;
-			}
-			
-			 
-        
 			 if(send(fd, OK, strlen(OK), 0) == -1){
 		             printf("Send failed : %s \n", strerror(errno));
 			}
 		}
-		
-		
+			
 		else if(strncmp(arguments[i],"GET",3)==0){
 
-			//printf("i am inside  get \n");
+			printf("i am inside  get \n");
 			for(int j=0;j<keycounter;j++){;
-				//printf("value %s expired at %lld and currunt time is  %lld\n", table[j].value , table[j].expired_at, get_current_time_ms());
+				printf("value %s expired at %lld and currunt time is  %lld\n", table[j].value , table[j].expired_at, get_current_time_ms());
 				if(strcmp(table[j].key,arguments[i+1])==0){
 
-					//printf("foud value ");
+					printf("foud value ");
 					if( table[j].expired_at > get_current_time_ms() || table[j].expired_at == 0){
 
-						//printf("value is not expired  %lld\n", table[j].expired_at);
+						printf("value is not expired  %lld\n", table[j].expired_at);
 						char resp[MAX_SIZE] ;
 				        snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(table[j].value),table[j].value);
                    
@@ -269,8 +269,6 @@ int main() {
 			}
 		}
 	}	
-	
-
 	// out of event loop 
 	close(server_fd);
     
