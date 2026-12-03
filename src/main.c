@@ -122,17 +122,26 @@ int client_handler(int epfd, int fd){
 		             printf("Send failed : %s \n", strerror(errno));
 			}
 		}
+		
+		
 		else if(strncmp(arguments[i],"GET",3)==0){
-			for(int j=0;j<keycounter;j++){
+
+			printf("i am inside  get \n");
+			for(int j=0;j<keycounter;j++){;
+				printf("value %s expired at %lld and currunt time is  %lld\n", table[j].value , table[j].expired_at, get_current_time_ms());
 				if(strcmp(table[j].key,arguments[i+1])==0){
-					if( table[j].expired_at < get_current_time_ms()){
+
+					printf("foud value ");
+					if( table[j].expired_at > get_current_time_ms()){
+
+						printf("value is not expired  %lld\n", table[j].expired_at);
 						char resp[MAX_SIZE] ;
-				   snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen( table[j].value),table[j].value);
-                   if(send(fd, resp, strlen(resp), 0) == -1){
+				        snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(table[j].value),table[j].value);
+                   
+				   if(send(fd, resp, strlen(resp), 0) == -1){
 		             printf("Send failed : %s \n", strerror(errno));
 
-					}
-				  
+					}  
 				}
 			       
 		}
