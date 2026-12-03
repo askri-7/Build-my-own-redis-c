@@ -40,14 +40,33 @@ long long get_current_time_ms(){
 	gettimeofday(&tv, NULL);
     return (long long)tv.tv_sec * 1000 + tv.tv_usec / 1000; // convert to ms 
 }
+
 int  command_parser(char * buff){
 	
 	memset(arguments,0,sizeof(arguments));
+	int nb_args = 0 ;
     char *token = strtok(buff,"\r\n");
-	
-	if(strncmp(token , "*", 1)==0){
-        token = strtok(NULL, "\r\n");
+
+	if(strncmp(token , "-", 1)==0){
+         // simple error 
+		 printf("error message : %s\n", token + 1);
+		 return -1 ;
 	}
+	else if (strncmp(token , "+", 1)==0){
+		// simple string 
+		arguments[0]= token + 1 ;
+		nb_args = strlen(token+1);
+		return nb_args ;
+		
+
+	}
+	else if(strncmp(token , "*", 1)==0){
+		// array
+        token = strtok(NULL, "\r\n");
+		int nb_args = atoi(token + 1);
+
+	}
+	
 
 	int i = 0;
 	while(token!=NULL){
@@ -68,11 +87,11 @@ int  command_parser(char * buff){
 }
 int client_handler(int epfd, int fd){
 
-	memset(arguments,0,sizeof(arguments));
-
 	char  buff[MAX_SIZE] ;
 	int message_len = recv(fd, buff, MAX_SIZE-1, 0);
+	
 	if(message_len<=0){ 
+		// if recv nothing there is an error no longer listen to this client 
 		epoll_ctl(epfd,EPOLL_CTL_DEL,fd,NULL);
 		close(fd);
 		return -1;
