@@ -79,7 +79,7 @@ int client_handler(int epfd, int fd){
 	buff[message_len] = '\0';
 
 	int nb_args = command_parser(buff);
-	for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
+	//for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
 	
 	int i = 0;			 
 	
@@ -126,15 +126,15 @@ int client_handler(int epfd, int fd){
 		
 		else if(strncmp(arguments[i],"GET",3)==0){
 
-			printf("i am inside  get \n");
+			//printf("i am inside  get \n");
 			for(int j=0;j<keycounter;j++){;
-				printf("value %s expired at %lld and currunt time is  %lld\n", table[j].value , table[j].expired_at, get_current_time_ms());
+				//printf("value %s expired at %lld and currunt time is  %lld\n", table[j].value , table[j].expired_at, get_current_time_ms());
 				if(strcmp(table[j].key,arguments[i+1])==0){
 
-					printf("foud value ");
+					//printf("foud value ");
 					if( table[j].expired_at > get_current_time_ms()){
 
-						printf("value is not expired  %lld\n", table[j].expired_at);
+						//printf("value is not expired  %lld\n", table[j].expired_at);
 						char resp[MAX_SIZE] ;
 				        snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(table[j].value),table[j].value);
                    
