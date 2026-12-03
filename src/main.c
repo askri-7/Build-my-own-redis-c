@@ -19,6 +19,7 @@
 const char *PONG = "+PONG\r\n";
 const char *PING = "PING";
 const char * OK = "+OK\r\n";
+const char * nil = "$-1\r\n";
 
 
 typedef struct dictEntry {
@@ -138,16 +139,21 @@ int client_handler(int epfd, int fd){
 						char resp[MAX_SIZE] ;
 				        snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(table[j].value),table[j].value);
                    
-				   if(send(fd, resp, strlen(resp), 0) == -1){
-		             printf("Send failed : %s \n", strerror(errno));
+				      if(send(fd, resp, strlen(resp), 0) == -1){
+		               printf("Send failed : %s \n", strerror(errno));
 
-					}  
-				}
+					  }
+				   } 
+					else{
+						if(send(fd, nil, strlen(nil), 0) == -1){
+		               printf("Send failed : %s \n", strerror(errno));
+					} 
+			       }
 			       
+		        }
+	
+            }
 		}
-	}
-    }
-		
 	if(strncmp(arguments[i],"PING",4)==0){
 			if(send(fd, PONG , strlen(PONG), 0) == -1){
 		        printf("Send failed : %s \n", strerror(errno));
