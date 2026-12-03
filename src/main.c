@@ -43,6 +43,10 @@ int  command_parser(char * buff){
 	
 	memset(arguments,0,sizeof(arguments));
     char *token = strtok(buff,"\r\n");
+	
+	if(strncmp(token , "*", 1)==0){
+        token = strtok(NULL, "\r\n");
+	}
 
 	int i = 0;
 	while(token!=NULL){
@@ -75,6 +79,7 @@ int client_handler(int epfd, int fd){
 	buff[message_len] = '\0';
 
 	int nb_args = command_parser(buff);
+	for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
 	
 	int i = 0;			 
 	
@@ -89,9 +94,13 @@ int client_handler(int epfd, int fd){
 		}
 
 		if(strncmp(arguments[i],"SET",3)==0){
+
+			
+			
 			table[keycounter].key = strdup(arguments[i+1]);
 			table[keycounter].value = strdup(arguments[i+2]);
-			if(strcmp(arguments[i+3], "EX")==0 ){
+			if (i+4<nb_args){
+				if(strcmp(arguments[i+3], "EX")==0 ){
 				    long long  ttl = atoll(arguments[i+4]); 
                     table[keycounter++].expired_at = get_current_time_ms() + ttl *(1000) ;
 			}
@@ -104,6 +113,9 @@ int client_handler(int epfd, int fd){
 				table[keycounter++].expired_at = 0;
 
 			}
+
+			}
+			
 			 
         
 			 if(send(fd, OK, strlen(OK), 0) == -1){
@@ -213,7 +225,7 @@ int main() {
 				printf("Client with fd= %d is accepted and added to interest list \n", client_fd);
 		    }
 			else{
-				printf("we are handling client with  fd= %d", fd);
+				printf("we are handling client with  fd= %d\n", fd);
 				client_handler(epfd, fd);
 			}
 		}
