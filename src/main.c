@@ -100,7 +100,9 @@ int client_handler(int epfd, int fd){
 			
 			table[keycounter].key = strdup(arguments[i+1]);
 			table[keycounter].value = strdup(arguments[i+2]);
+			
 			if (i+4<nb_args){
+				
 				if(strcmp(arguments[i+3], "EX")==0 ){
 				    long long  ttl = atoll(arguments[i+4]); 
                     table[keycounter++].expired_at = get_current_time_ms() + ttl *(1000) ;
@@ -115,6 +117,9 @@ int client_handler(int epfd, int fd){
 
 			}
 
+			}
+			else{
+				keycounter++;
 			}
 			
 			 
