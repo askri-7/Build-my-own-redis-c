@@ -9,42 +9,101 @@
 #include <sys/epoll.h>
 #include <time.h>
 #include <sys/time.h>
-
+#include <stdint.h>
 
 #define MAX_SIZE 256
 #define MAX_EVENT 1024
-#define MAX_ARGS 256
+#define MAX_ARGS 256 
+#define START_DICT_SIZE  8
 
 
 const char *PONG = "+PONG\r\n";
 const char *PING = "PING";
 const char * OK = "+OK\r\n";
 const char * nil = "$-1\r\n";
+char * arguments[MAX_ARGS];
 
 
 typedef struct dictEntry {
      char * key ;
 	 char * value ;
-	 //void * hash_indx;
-	 //void * hash;
-	 long long expired_at ;
-
+     int64_t expired_at ;
+	 struct dictEntry *next ;
 }dictEntry;
 
-char * arguments[MAX_ARGS];
-struct dictEntry table[MAX_SIZE];
-int keycounter = 0 ;
+
+typedef struct dict {
+     dictEntry **buckets ;
+	 unsigned long size ;
+	 unsigned long used ;
+}dict;
+
+// declare dict as a global variable
+dict table ;
+
+void dictInit(void){
+    table.size = START_DICT_SIZE;
+    table.used = 0;
+    table.buckets = calloc(table.size, sizeof(dictEntry *));
+}
+
+//djb2 hash function avoid collision 
+uint64_t dictGenHash(const char *key) {
+    uint64_t h = 5381;
+    while(*key) h = h * 33 + (unsigned char)*key++;
+    return h;
+}
+
+void dictFreeEntry(dictEntry *e){
+    free(e->key);
+    free(e->value);
+    free(e);
+}
+
+dictEntry *dictFind(const char *key){
+	int  index = (dictGenHash(key)%(table.size));	
+	for(dictEntry *entry = table.buckets[index]; entry!=NULL; entry = entry-> next){ //iteration linked list 
+		if(strcmp(entry->key, key)==0){
+			return entry;
+		}
+		
+	}
+	return NULL;
+}
+void dictAdd(const char *key, const char *value,int64_t expired_at ){
+	// set 
+	// look if it exists first 
+	dictEntry *e = dictFind(key);
+
+	if(e){
+		//swap
+	    free(e->value);
+		e->value = strdup(value);
+		e->expired_at = expired_at; // copy the number
+		return ;
+	}
+	else{
+	// it doesnt exist so just append it 
+	e = calloc(1, sizeof(dictEntry));
+	e->key = strdup(key);
+	e->value = strdup(value);
+	e->expired_at = expired_at;
+	unsigned long index = dictGenHash(e->key) % table.size;
+	e->next = table.buckets[index];
+	table.buckets[index]  = e ;
+	table.used++;
+	}
+
+	return ;
+}
+
 
 long long get_current_time_ms(){
 	struct timeval tv ;
 	gettimeofday(&tv, NULL);
     return (long long)tv.tv_sec * 1000 + tv.tv_usec / 1000; // convert to ms 
 }
-void delete_entry(){
 
-	// clean heap from allocated strdup 
-	//clean table from expired  keys
-}
 
 
 
@@ -125,59 +184,57 @@ int client_handler(int epfd, int fd){
 
 		if(strncmp(arguments[i],"SET",3)==0){
 			// need to serach for this key before 
-
-			table[keycounter].key = strdup(arguments[i+1]);
-			table[keycounter].value = strdup(arguments[i+2]);
+			//construct the dictentry 
+			int64_t expired_at = 0;
+			if(nb_args>=4) {
 			
-			if (i+4<nb_args){
-				
 				if(strcmp(arguments[i+3], "EX")==0 ){
 				    long long  ttl = atoll(arguments[i+4]); 
-                    table[keycounter++].expired_at = get_current_time_ms() + ttl *(1000) ;
+                    int64_t expired_at = get_current_time_ms() + ttl *(1000) ;
+					
 			}
 			
 			   if(strcmp(arguments[i+3], "PX")==0){
 				    long long  ttl = atoll(arguments[i+4]); 
-                    table[keycounter++].expired_at = get_current_time_ms() + ttl ;
+                    int64_t expired_at= get_current_time_ms() + ttl ;
+					
 			   }
 			}
-			else{
-				table[keycounter++].expired_at = 0;
-			}
-			 if(send(fd, OK, strlen(OK), 0) == -1){
+			dictAdd(arguments[i+1], arguments[i+2],expired_at);
+			
+		    
+			if(send(fd, OK, strlen(OK), 0) == -1){
 		             printf("Send failed : %s \n", strerror(errno));
 			}
 		}
-			
+		// get 	
 		else if(strncmp(arguments[i],"GET",3)==0){
 
 			printf("i am inside  get \n");
-			for(int j=0;j<keycounter;j++){;
-				printf("value %s expired at %lld and currunt time is  %lld\n", table[j].value , table[j].expired_at, get_current_time_ms());
-				if(strcmp(table[j].key,arguments[i+1])==0){
+            char * key = arguments[i+1];
+		    dictEntry *e  =  dictFind(key);
+			if(e){
+				if( e->expired_at > get_current_time_ms() || e->expired_at == 0){
 
-					printf("foud value ");
-					if( table[j].expired_at > get_current_time_ms() || table[j].expired_at == 0){
-
-						printf("value is not expired  %lld\n", table[j].expired_at);
-						char resp[MAX_SIZE] ;
-				        snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(table[j].value),table[j].value);
+					printf("value is not expired  %lld\n", e->expired_at);
+					char resp[MAX_SIZE] ;
+				    snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(e->value),e->value);
                    
-				      if(send(fd, resp, strlen(resp), 0) == -1){
+				    if(send(fd, resp, strlen(resp), 0) == -1){
 		               printf("Send failed : %s \n", strerror(errno));
 
-					  }
-				   } 
-					else{
-						if(send(fd, nil, strlen(nil), 0) == -1){
-		               printf("Send failed : %s \n", strerror(errno));
+					}
+			    }
+			
+			else{
+				if(send(fd, nil, strlen(nil), 0) == -1){
+		            printf("Send failed : %s \n", strerror(errno));
 					} 
-			       }
-			       
-		        }
+			    }
+			}
 	
             }
-		}
+		
 	if(strncmp(arguments[i],"PING",4)==0){
 			if(send(fd, PONG , strlen(PONG), 0) == -1){
 		        printf("Send failed : %s \n", strerror(errno));
@@ -194,6 +251,7 @@ int main() {
 	// Disable output buffering
 	setbuf(stdout, NULL);
 	setbuf(stderr, NULL);
+
 	
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	printf("Logs from your program will appear here!\n");
@@ -245,6 +303,8 @@ int main() {
 	epoll_ctl(epfd,EPOLL_CTL_ADD,server_fd, &ev);  // register server_fd in in the interest list 
     struct epoll_event events[MAX_EVENT];
 	
+	// dict in global initialize it 
+	dictInit();
 
 	while(1){
 	
