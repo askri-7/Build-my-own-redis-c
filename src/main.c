@@ -10,6 +10,8 @@
 #include <time.h>
 #include <sys/time.h>
 #include <stdint.h>
+#include "global.h"
+#include "dict.h"
 
 #define MAX_SIZE 256
 #define MAX_EVENT 1024
@@ -23,79 +25,8 @@ const char * OK = "+OK\r\n";
 const char * nil = "$-1\r\n";
 char * arguments[MAX_ARGS];
 
-
-typedef struct dictEntry {
-     char * key ;
-	 char * value ;
-     int64_t expired_at ;
-	 struct dictEntry *next ;
-}dictEntry;
-
-
-typedef struct dict {
-     dictEntry **buckets ;
-	 unsigned long size ;
-	 unsigned long used ;
-}dict;
-
 // declare dict as a global variable
 dict table ;
-
-void dictInit(void){
-    table.size = START_DICT_SIZE;
-    table.used = 0;
-    table.buckets = calloc(table.size, sizeof(dictEntry *));
-}
-
-//djb2 hash function avoid collision 
-uint64_t dictGenHash(const char *key) {
-    uint64_t h = 5381;
-    while(*key) h = h * 33 + (unsigned char)*key++;
-    return h;
-}
-
-void dictFreeEntry(dictEntry *e){
-    free(e->key);
-    free(e->value);
-    free(e);
-}
-
-dictEntry *dictFind(const char *key){
-	int  index = (dictGenHash(key)%(table.size));	
-	for(dictEntry *entry = table.buckets[index]; entry!=NULL; entry = entry-> next){ //iteration linked list 
-		if(strcmp(entry->key, key)==0){
-			return entry;
-		}
-		
-	}
-	return NULL;
-}
-void dictAdd(const char *key, const char *value,int64_t expired_at ){
-	// set 
-	// look if it exists first 
-	dictEntry *e = dictFind(key);
-
-	if(e){
-		//swap
-	    free(e->value);
-		e->value = strdup(value);
-		e->expired_at = expired_at; // copy the number
-		return ;
-	}
-	else{
-	// it doesnt exist so just append it 
-	e = calloc(1, sizeof(dictEntry));
-	e->key = strdup(key);
-	e->value = strdup(value);
-	e->expired_at = expired_at;
-	unsigned long index = dictGenHash(e->key) % table.size;
-	e->next = table.buckets[index];
-	table.buckets[index]  = e ;
-	table.used++;
-	}
-
-	return ;
-}
 
 
 long long get_current_time_ms(){
@@ -168,7 +99,7 @@ int client_handler(int epfd, int fd){
 			}
 		return 0;	
 	}
-	for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
+	//for(int j = 0 ; j<nb_args ; j++){ printf("%s\n", arguments[j]);}
 	
 	int i = 0;			 
 	
@@ -210,13 +141,13 @@ int client_handler(int epfd, int fd){
 		// get 	
 		else if(strncmp(arguments[i],"GET",3)==0){
 
-			printf("i am inside  get \n");
+			//printf("i am inside  get \n");
             char * key = arguments[i+1];
 		    dictEntry *e  =  dictFind(key);
 			if(e){
 				if( e->expired_at > get_current_time_ms() || e->expired_at == 0){
 
-					printf("value is not expired  %lld\n", e->expired_at);
+					//printf("value is not expired  %lld\n", e->expired_at);
 					char resp[MAX_SIZE] ;
 				    snprintf(resp, MAX_SIZE, "$%d\r\n%s\r\n", strlen(e->value),e->value);
                    
